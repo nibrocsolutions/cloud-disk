@@ -35,6 +35,9 @@ def fresh():
     engine.dispose()
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
+    status = settings.data_dir / "share-status.json"
+    if status.exists():
+        status.unlink()
 
 
 @pytest.fixture

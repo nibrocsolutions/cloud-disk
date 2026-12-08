@@ -12,24 +12,24 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl tzdata ffmpeg \
+    && apt-get install -y --no-install-recommends curl tzdata ffmpeg samba samba-vfs-modules \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
+COPY share/render.sh /opt/cloud-disk/render.sh
 
-RUN mkdir -p /data /disk \
+RUN mkdir -p /data /disk /opt/cloud-disk \
     && useradd --create-home --uid 10001 appuser \
-    && chown -R appuser:appuser /app /data /disk
-
-USER appuser
+    && chown -R appuser:appuser /app /data /disk \
+    && chmod 755 /opt/cloud-disk/render.sh
 
 VOLUME ["/data", "/disk"]
-EXPOSE 8050
+EXPOSE 8050 445
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
   CMD curl -fsS "http://127.0.0.1:${PORT}/api/health" || exit 1
 
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT}"]
+CMD ["python", "-m", "app.serve"]

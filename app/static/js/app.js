@@ -33,6 +33,7 @@ const state = {
     loading: false,
   },
   upload: { batch: null, items: [], running: false, report: false, seq: 1, folders: [], draft: "" },
+  admin: null,
   viewer: null,
   sheet: null,
 };
@@ -192,6 +193,7 @@ function page() {
   if (state.locked) return lockScreen();
   if (state.tab === "upload") return uploadScreen();
   if (state.tab === "organize") return organizeScreen();
+  if (state.tab === "admin") return adminScreen();
   return libraryScreen();
 }
 
@@ -364,7 +366,8 @@ function uploadScreen() {
     <input id="pick-photos" class="file-input" type="file" multiple accept="image/*,video/*,.heic,.heif,.jpg,.jpeg,.png,.gif,.webp,.mov,.mp4,.m4v">
     <input id="pick-any" class="file-input" type="file" multiple>
     ${uploadStatus()}
-    <p class="muted">On an iPhone, choose Photos & videos, then Select, then the pictures. Add another group to the same folder if the picker stops you. iOS sometimes converts HEIC to JPEG in that picker. Original files keeps the camera's files unchanged. A file already in that folder with the same name and size is left there. Keep this page open until the save finishes.</p>`;
+    <p class="muted">On an iPhone, choose Photos & videos, then Select, then the pictures. Add another group to the same folder if the picker stops you. iOS sometimes converts HEIC to JPEG in that picker. Original files keeps the camera's files unchanged. A file already in that folder with the same name and size is left there. Keep this page open until the save finishes.</p>
+    <p class="muted">A thousand photos or more will not go through this page. Turn on the Uploads share in Admin, then on the iPhone select the pictures, tap Share, and tap Save to Files. Choose a folder on that share. A shortcut is not required. If the phone stops you, save the next group into the same folder.</p>`;
 }
 
 function uploadCounts() {
@@ -719,6 +722,68 @@ async function loadOrganize({ append = false } = {}) {
   if (retry) return loadOrganize();
 }
 
+function adminScreen() {
+  const admin = state.admin;
+  if (!admin) {
+    return `<header class="top"><div class="brand"><span class="led"></span> Cloud Disk</div></header>
+      <h1>Admin</h1><p class="muted">Opening settings…</p>`;
+  }
+  const checked = admin.share_enabled ? "checked" : "";
+  const keep = admin.share_password_set ? "Leave blank to keep it" : "At least 8 characters";
+  return `<header class="top"><div class="brand"><span class="led"></span> Cloud Disk</div></header>
+    <h1>Admin</h1>
+    <p class="lede">Change these here. They apply right away.</p>
+    ${banners()}
+    <form id="admin-form" class="stack">
+      <label class="field">Access code
+        <input id="admin-code" type="text" autocomplete="off" maxlength="200" value="${esc(admin.access_code || "")}">
+      </label>
+      <p class="muted">Leave the code blank to leave the drive unlocked on your home network.</p>
+      <label class="checkline"><input id="admin-share" type="checkbox" ${checked}> Let the iPhone copy photos into Uploads</label>
+      <label class="field">Share sign-in
+        <input id="admin-user" type="text" autocomplete="off" maxlength="32" value="${esc(admin.share_user || "cloud")}">
+      </label>
+      <label class="field">Share password
+        <input id="admin-password" type="password" autocomplete="new-password" maxlength="200" placeholder="${esc(keep)}">
+      </label>
+      <button class="primary" type="submit">Save</button>
+    </form>
+    <p id="share-detail" class="muted">${esc(admin.share_detail || "")}</p>
+    <p class="muted">On the iPhone, open Files, tap the three dots, then Connect to Server. Use smb:// and this Pi’s address. Sign in with the name and password above, and open Uploads. In Photos, select the pictures, tap Share, then Save to Files, and choose a folder there.</p>`;
+}
+
+async function loadAdmin() {
+  state.admin = await api("/api/admin");
+  render();
+}
+
+async function saveAdmin(form) {
+  const data = new FormData(form);
+  const saved = await api("/api/admin", {
+    method: "POST",
+    body: {
+      access_code: String(data.get("access_code") ?? document.getElementById("admin-code").value ?? ""),
+      share_enabled: document.getElementById("admin-share").checked,
+      share_user: document.getElementById("admin-user").value,
+      share_password: document.getElementById("admin-password").value,
+    },
+  });
+  state.admin = saved;
+  state.required = Boolean(saved.access_code);
+  state.notice = "Saved.";
+  state.error = "";
+  render();
+  if (!saved.share_enabled) return;
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const latest = await api("/api/admin");
+    state.admin = latest;
+    const detail = document.getElementById("share-detail");
+    if (detail) detail.textContent = latest.share_detail || "";
+    if (latest.share_running || (latest.share_detail && !latest.share_detail.startsWith("Turning"))) break;
+  }
+}
+
 function setTab(tab) {
   state.tab = tab;
   state.notice = "";
@@ -728,7 +793,12 @@ function setTab(tab) {
   render();
   if (tab === "library") loadLibrary();
   else if (tab === "organize") loadOrganize();
-  else {
+  else if (tab === "admin") {
+    loadAdmin().catch((err) => {
+      state.error = err.message;
+      render();
+    });
+  } else {
     refreshStatus().then(render);
     loadUploadFolders().catch((err) => {
       state.error = err.message;
@@ -747,7 +817,7 @@ function applyHash() {
     return;
   }
   const tab = hash.slice(1);
-  state.tab = ["upload", "organize"].includes(tab) ? tab : "library";
+  state.tab = ["upload", "organize", "admin"].includes(tab) ? tab : "library";
 }
 
 function addFiles(list) {
@@ -1216,6 +1286,16 @@ document.getElementById("app").addEventListener("input", (event) => {
   }, 250);
 });
 document.getElementById("app").addEventListener("submit", async (event) => {
+  if (event.target.id === "admin-form") {
+    event.preventDefault();
+    try {
+      await saveAdmin(event.target);
+    } catch (err) {
+      state.error = err.message;
+      render();
+    }
+    return;
+  }
   if (event.target.id !== "lock-form") return;
   event.preventDefault();
   try {
@@ -1341,6 +1421,7 @@ api("/api/session").then(async (session) => {
   await refreshStatus();
   if (state.tab === "organize") await loadOrganize();
   else if (state.tab === "upload") await loadUploadFolders();
+  else if (state.tab === "admin") await loadAdmin();
   else await loadLibrary();
 }).catch((err) => {
   state.error = err.message;

@@ -5,6 +5,7 @@ services:
     container_name: cloud-disk
     ports:
       - "8050:8050"
+      - "445:445"
     volumes:
       - cloud-disk-data:/data
       # Mount the portable drive on the Pi first, then point this at that folder.
@@ -16,11 +17,9 @@ services:
       TZ: America/New_York
       APP_TZ: America/New_York
       DISK_LABEL: Drive
-      # ACCESS_CODE: "choose-a-code"
-    # The image runs as uid 10001. HFS+ mounts should use uid=10001,gid=10001.
-    # exFAT and NTFS can use umask=000. Uncomment the next line only when the
-    # mount is owned by the Pi user (often 1000) and /data is writable by that user.
-    # user: "1000:1000"
+    # The page runs as uid 10001. Leave the container user as root so Admin can open the share.
+    # HFS+ mounts should use uid=10001,gid=10001.
+    # exFAT and NTFS can use umask=000.
     restart: unless-stopped
 
 volumes:

@@ -322,6 +322,62 @@ def test_albums_do_not_remove_files(client, disk):
     assert (disk / "Keep" / "day.jpg").read_bytes() == b"day"
 
 
+def test_admin_settings_apply_without_a_restart(client):
+    assert client.get("/api/browse").status_code == 200
+    opened = client.get("/api/admin")
+    assert opened.status_code == 200
+    assert opened.json()["share_enabled"] is False
+    assert "share_password" not in opened.json()
+
+    missing = client.post(
+        "/api/admin",
+        json={"access_code": "", "share_enabled": True, "share_user": "cloud", "share_password": ""},
+    )
+    assert missing.status_code == 400
+
+    tricky = client.post(
+        "/api/admin",
+        json={"access_code": "", "share_enabled": True, "share_user": "cloud; guest", "share_password": "long-enough"},
+    )
+    assert tricky.status_code == 400
+
+    saved = client.post(
+        "/api/admin",
+        json={"access_code": "harbor", "share_enabled": True, "share_user": "cloud", "share_password": "long-enough"},
+    )
+    assert saved.status_code == 200
+    body = saved.json()
+    assert body["access_code"] == "harbor"
+    assert body["share_enabled"] is True
+    assert body["share_password_set"] is True
+    assert body["share_user"] == "cloud"
+    assert "long-enough" not in saved.text
+    assert body["share_detail"] == "Turning the share on."
+
+    client.cookies.clear()
+    assert client.get("/api/browse").status_code == 401
+    assert client.get("/api/admin").status_code == 401
+    wrong = client.post("/api/session", json={"code": "nope"})
+    assert wrong.status_code == 401
+    right = client.post("/api/session", json={"code": "harbor"})
+    assert right.status_code == 200
+    kept = client.post(
+        "/api/admin",
+        json={"access_code": "harbor", "share_enabled": True, "share_user": "cloud", "share_password": ""},
+    )
+    assert kept.status_code == 200
+    assert kept.json()["share_password_set"] is True
+
+    cleared = client.post(
+        "/api/admin",
+        json={"access_code": "", "share_enabled": False, "share_user": "cloud", "share_password": ""},
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["share_detail"] == "The share is off."
+    client.cookies.clear()
+    assert client.get("/api/browse").status_code == 200
+
+
 def test_access_code_gates_the_drive(client, monkeypatch):
     from app.config import settings
 

@@ -14,6 +14,13 @@ class Album(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class RuntimeSetting(Base):
+    __tablename__ = "runtime_settings"
+
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    value: Mapped[str] = mapped_column(Text, default="")
+
+
 class AlbumItem(Base):
     __tablename__ = "album_items"
     __table_args__ = (UniqueConstraint("album_id", "path"),)
