@@ -108,6 +108,7 @@ If writes fail with a permission error, the mount owner and the container user d
 - Open a photo. HEIC pictures from an iPhone are shown as a preview. The file on the drive is left as it is
 - Play a video the phone can play, and open anything else
 - Upload photos and videos into a folder under `Uploads`. Pick one that is already there, create one with your own name, or leave the choice on a new folder named `Uploads/YYYY-MM-DD_HH-MM-SS` (Eastern Time by default)
+- Copy a thousand photos or more from the iPhone onto the Uploads share. That share is off until you set a password and start it
 - Add another group of photos to the same folder
 - Create folders, rename, move, and copy
 - Keep albums. An album is a list stored on the Pi. Adding or removing a photo there does not change the file
@@ -129,6 +130,32 @@ The page shows how many photos you selected. After **Save to the drive**, that c
 Leave this page open until the save finishes. The phone is asked to stay awake.
 
 iOS sometimes converts HEIC photos to JPEG when the picker is limited to pictures. **Original files** asks for the files as they are. Use that when you want the camera's HEIC and MOV files unchanged.
+
+## A thousand photos or more
+
+The page and a shortcut that uploads one photo at a time both stop on a batch that large. iOS will not hand either of them a thousand pictures in one go. Copy the batch straight onto the drive instead. The phone writes the files into `Uploads` over the home network, and the page can browse them when the copy finishes.
+
+The share stays off during a normal `docker compose up`. Turn it on once the drive is mounted:
+
+```bash
+# in .env
+SMB_USER=cloud
+SMB_PASSWORD=choose-a-long-password
+
+sudo docker compose --profile share up -d --build
+```
+
+On the iPhone, open Files, tap the three dots, then Connect to Server. Use `smb://<pi-ip>` and sign in as `cloud` with that password. The share is named **Uploads**. Create a folder there for this batch, or create it first in the app.
+
+Then, in the Shortcuts app, make a shortcut that finds the photos and saves each one into that folder:
+
+1. **Find Photos**. Choose the album or the dates. Leave the limit off.
+2. **Repeat with Each** of those photos.
+3. Inside the repeat, **Save File**. The file is the repeated photo. The destination is the folder on the Uploads share. Turn **Ask Where to Save** off, and turn **Overwrite If File Exists** off.
+
+On the iPhone, open Settings → Shortcuts → Advanced and turn on **Allow Sharing Large Amounts of Data**. Run the shortcut from the Shortcuts app and leave it open until it finishes. A name that is already in the folder is left as it is, and the shortcut stops on that photo. The photos it already saved stay.
+
+For about two hours after a file is written, the share can still change that file, which is the time the phone needs to finish saving it. After that the share leaves it alone. The web page still cannot delete a finished file. The share only shows `Uploads`, and only to someone with the password. It does not replace the page for a normal handful of photos.
 
 ## Local development
 

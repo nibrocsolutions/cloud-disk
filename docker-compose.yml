@@ -23,5 +23,23 @@ services:
     # user: "1000:1000"
     restart: unless-stopped
 
+  # Opt-in. An iPhone can copy a thousand photos or more straight into Uploads.
+  # It stays off until SMB_PASSWORD is set and this profile is started.
+  share:
+    profiles: ["share"]
+    build: ./share
+    image: cloud-disk-share:latest
+    container_name: cloud-disk-share
+    ports:
+      - "445:445"
+    volumes:
+      - ${DISK_MOUNT:-/mnt/seagate}:/disk
+    environment:
+      SMB_USER: ${SMB_USER:-cloud}
+      SMB_PASSWORD: ${SMB_PASSWORD:-}
+      SMB_GRACE_SECONDS: ${SMB_GRACE_SECONDS:-7200}
+      TZ: America/New_York
+    restart: unless-stopped
+
 volumes:
   cloud-disk-data:

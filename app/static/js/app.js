@@ -364,7 +364,8 @@ function uploadScreen() {
     <input id="pick-photos" class="file-input" type="file" multiple accept="image/*,video/*,.heic,.heif,.jpg,.jpeg,.png,.gif,.webp,.mov,.mp4,.m4v">
     <input id="pick-any" class="file-input" type="file" multiple>
     ${uploadStatus()}
-    <p class="muted">On an iPhone, choose Photos & videos, then Select, then the pictures. Add another group to the same folder if the picker stops you. iOS sometimes converts HEIC to JPEG in that picker. Original files keeps the camera's files unchanged. A file already in that folder with the same name and size is left there. Keep this page open until the save finishes.</p>`;
+    <p class="muted">On an iPhone, choose Photos & videos, then Select, then the pictures. Add another group to the same folder if the picker stops you. iOS sometimes converts HEIC to JPEG in that picker. Original files keeps the camera's files unchanged. A file already in that folder with the same name and size is left there. Keep this page open until the save finishes.</p>
+    <p class="muted">A thousand photos or more will not go through this page. Copy that batch from the Photos app onto the Uploads share instead. The share is off until a password is set for it.</p>`;
 }
 
 function uploadCounts() {
