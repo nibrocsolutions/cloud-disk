@@ -4,7 +4,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RENDER = ROOT / "share" / "render.sh"
-ENTRY = ROOT / "share" / "entrypoint.sh"
 
 
 def _render(tmp_path, **env):
@@ -49,37 +48,8 @@ def test_share_config_rejects_a_short_grace(tmp_path):
     assert "SMB_GRACE_SECONDS" in result.stderr
 
 
-def test_share_stays_off_without_a_password():
-    env = os.environ.copy()
-    env["SMB_PASSWORD"] = ""
-    env["SMB_USER"] = "cloud"
-    result = subprocess.run(
-        ["bash", str(ENTRY)],
-        capture_output=True,
-        text=True,
-        env=env,
-        check=False,
-    )
-    assert result.returncode != 0
-    assert "SMB_PASSWORD" in result.stderr
-
-
-def test_share_rejects_a_short_password():
-    env = os.environ.copy()
-    env["SMB_PASSWORD"] = "short"
-    env["SMB_USER"] = "cloud"
-    result = subprocess.run(
-        ["bash", str(ENTRY)],
-        capture_output=True,
-        text=True,
-        env=env,
-        check=False,
-    )
-    assert result.returncode != 0
-    assert "8 characters" in result.stderr
-
-
-def test_compose_does_not_start_the_share_by_default():
+def test_compose_publishes_the_share_with_the_page():
     text = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-    assert 'profiles: ["share"]' in text
     assert '"445:445"' in text
+    assert "SMB_PASSWORD" not in text
+    assert "profiles:" not in text

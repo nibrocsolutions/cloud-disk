@@ -17,6 +17,7 @@ from app.albums import (
     rename_album,
 )
 from app.auth import COOKIE, access_token, code_matches, require_access, unlocked
+from app.runtime import active_access_code, admin_view, save_admin
 from app.config import settings
 from app.database import get_db
 from app.disk import disk_status, list_dir, search
@@ -75,6 +76,13 @@ class AlbumIn(BaseModel):
     name: str = Field(max_length=80)
 
 
+class AdminIn(BaseModel):
+    access_code: str = Field(default="", max_length=200)
+    share_enabled: bool = False
+    share_user: str = Field(default="cloud", max_length=32)
+    share_password: str = Field(default="", max_length=200)
+
+
 class ItemIn(BaseModel):
     paths: list[str] = Field(default_factory=list, max_length=500)
 
@@ -104,23 +112,42 @@ def health() -> dict:
 
 @public.get("/session")
 def session(request: Request) -> dict:
-    return {"required": bool(settings.access_code), "unlocked": unlocked(request)}
+    return {"required": bool(active_access_code()), "unlocked": unlocked(request)}
 
 
 @public.post("/session")
 def unlock(body: UnlockIn) -> JSONResponse:
-    if settings.access_code and not code_matches(body.code):
+    if active_access_code() and not code_matches(body.code):
         raise HTTPException(status_code=401, detail="That code is not right.")
-    response = JSONResponse({"required": bool(settings.access_code), "unlocked": True})
-    if settings.access_code:
+    response = JSONResponse({"required": bool(active_access_code()), "unlocked": True})
+    if active_access_code():
         _cookie(response)
     return response
 
 
 @public.post("/session/lock")
 def lock() -> JSONResponse:
-    response = JSONResponse({"required": bool(settings.access_code), "unlocked": not settings.access_code})
+    response = JSONResponse({"required": bool(active_access_code()), "unlocked": not active_access_code()})
     response.delete_cookie(COOKIE, path="/")
+    return response
+
+
+@router.get("/admin")
+def admin() -> dict:
+    return admin_view()
+
+
+@router.post("/admin")
+def update_admin(body: AdminIn) -> JSONResponse:
+    try:
+        save_admin(body.access_code, body.share_enabled, body.share_user, body.share_password)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    response = JSONResponse(admin_view())
+    if active_access_code():
+        _cookie(response)
+    else:
+        response.delete_cookie(COOKIE, path="/")
     return response
 
 

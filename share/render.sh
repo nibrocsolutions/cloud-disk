@@ -4,6 +4,7 @@ set -euo pipefail
 
 user_name="${SMB_USER:-cloud}"
 grace="${SMB_GRACE_SECONDS:-7200}"
+share_path="${SMB_PATH:-/disk/Uploads}"
 out="${1:-/etc/samba/smb.conf}"
 
 if ! [[ "$user_name" =~ ^[A-Za-z][A-Za-z0-9._-]{0,31}$ ]]; then
@@ -12,6 +13,10 @@ if ! [[ "$user_name" =~ ^[A-Za-z][A-Za-z0-9._-]{0,31}$ ]]; then
 fi
 if ! [[ "$grace" =~ ^[0-9]+$ ]] || [ "$grace" -lt 60 ]; then
   echo "SMB_GRACE_SECONDS must be at least 60." >&2
+  exit 1
+fi
+if ! [[ "$share_path" =~ ^/[A-Za-z0-9._/-]+$ ]]; then
+  echo "SMB_PATH must be a folder on this machine." >&2
   exit 1
 fi
 
@@ -41,7 +46,7 @@ cat > "$out" <<EOF
 
 [Uploads]
    comment = Photos saved from an iPhone
-   path = /disk/Uploads
+   path = ${share_path}
    browseable = yes
    read only = no
    guest ok = no

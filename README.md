@@ -108,7 +108,8 @@ If writes fail with a permission error, the mount owner and the container user d
 - Open a photo. HEIC pictures from an iPhone are shown as a preview. The file on the drive is left as it is
 - Play a video the phone can play, and open anything else
 - Upload photos and videos into a folder under `Uploads`. Pick one that is already there, create one with your own name, or leave the choice on a new folder named `Uploads/YYYY-MM-DD_HH-MM-SS` (Eastern Time by default)
-- Copy a thousand photos or more from the iPhone onto the Uploads share. That share is off until you set a password and start it
+- Copy a thousand photos or more from the iPhone onto the Uploads share. Turn that share on from Admin. No shortcut is required
+- Set the access code and the share sign-in on the Admin page. They apply right away
 - Add another group of photos to the same folder
 - Create folders, rename, move, and copy
 - Keep albums. An album is a list stored on the Pi. Adding or removing a photo there does not change the file
@@ -133,29 +134,15 @@ iOS sometimes converts HEIC photos to JPEG when the picker is limited to picture
 
 ## A thousand photos or more
 
-The page and a shortcut that uploads one photo at a time both stop on a batch that large. iOS will not hand either of them a thousand pictures in one go. Copy the batch straight onto the drive instead. The phone writes the files into `Uploads` over the home network, and the page can browse them when the copy finishes.
+The page cannot take a batch that large. Copy it straight onto the drive instead. A shortcut is not required.
 
-The share stays off during a normal `docker compose up`. Turn it on once the drive is mounted:
+Open **Admin**, turn on **Let the iPhone copy photos into Uploads**, choose a sign-in name, set a password of at least 8 characters, and tap **Save**. The page stays up. The share turns on by itself.
 
-```bash
-# in .env
-SMB_USER=cloud
-SMB_PASSWORD=choose-a-long-password
+On the iPhone, open Files, tap the three dots, then Connect to Server. Use `smb://<pi-ip>` and the sign-in from Admin. The share is named **Uploads**. Make a folder there for this batch, or make it first in the app.
 
-sudo docker compose --profile share up -d --build
-```
+In Photos, select the pictures, tap Share, then **Save to Files**, and choose that folder. If the phone will not take the whole batch, save the next group into the same folder.
 
-On the iPhone, open Files, tap the three dots, then Connect to Server. Use `smb://<pi-ip>` and sign in as `cloud` with that password. The share is named **Uploads**. Create a folder there for this batch, or create it first in the app.
-
-Then, in the Shortcuts app, make a shortcut that finds the photos and saves each one into that folder:
-
-1. **Find Photos**. Choose the album or the dates. Leave the limit off.
-2. **Repeat with Each** of those photos.
-3. Inside the repeat, **Save File**. The file is the repeated photo. The destination is the folder on the Uploads share. Turn **Ask Where to Save** off, and turn **Overwrite If File Exists** off.
-
-On the iPhone, open Settings → Shortcuts → Advanced and turn on **Allow Sharing Large Amounts of Data**. Run the shortcut from the Shortcuts app and leave it open until it finishes. A name that is already in the folder is left as it is, and the shortcut stops on that photo. The photos it already saved stay.
-
-For about two hours after a file is written, the share can still change that file, which is the time the phone needs to finish saving it. After that the share leaves it alone. The web page still cannot delete a finished file. The share only shows `Uploads`, and only to someone with the password. It does not replace the page for a normal handful of photos.
+For about two hours after a file is written, the share can still change that file, which is the time the phone needs to finish saving it. After that the share leaves it alone. The web page still cannot delete a finished file. The share only shows `Uploads`. A normal handful of photos still uses the Upload page.
 
 ## Local development
 
@@ -202,6 +189,7 @@ pytest
 | POST | `/api/albums/{id}/items/detach` | Take files out of an album. The files stay |
 | POST | `/api/albums/{id}/remove` | Remove the album list. The files stay |
 | GET, POST | `/api/backup/albums` | Download or restore the album list |
+| GET, POST | `/api/admin` | Access code and the Uploads share. Changes apply right away |
 
 There is no delete method.
 
@@ -216,15 +204,15 @@ There is no delete method.
 | `PORT` | `8050` | HTTP port |
 | `APP_TZ` | `America/New_York` | Date and time used in upload folder names |
 | `TZ` | `America/New_York` in Docker | Clock inside the container |
-| `ACCESS_CODE` | empty | Optional code required before the drive is shown |
+| `ACCESS_CODE` | empty | Used only until you save a code on the Admin page |
 | `EXPECT_MIN_BYTES` | 200 GB | Warn when the mounted folder is smaller than the portable drive |
 | `DATABASE_URL` | `sqlite:///{DATA_DIR}/cloud-disk.db` | Override the album database |
 
-Set `ACCESS_CODE` in `docker-compose.yml` or `.env` if the Pi is reachable beyond the house. Anyone who can open the address can read and add files when the code is empty.
+Set the access code on the Admin page if the Pi is reachable beyond the house. Anyone who can open the address can read and add files while that code is blank. The drive path in `.env` stays `DISK_MOUNT`, because that is how Docker attaches the disk. The access code and the share sign-in are not put there.
 
 ## Notes
 
-- Keep it on your home network. Do not forward port 8050 to the internet. The phone has to reach the Pi. Away from home, use a VPN you already trust.
+- Keep it on your home network. Do not forward ports 8050 or 445 to the internet. The phone has to reach the Pi. Away from home, use a VPN you already trust.
 - Previews are cached on the Pi, under the Docker volume. The portable drive only receives the files you upload and the folders you create.
 - The page does not load fonts or scripts from the internet. After the container is built, the page works with the Pi offline.
 - The image is `python:3.12-slim`, so it runs on 64-bit Pi OS and on a normal PC.
